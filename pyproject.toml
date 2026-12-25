@@ -5,6 +5,7 @@ description = "Telegram bot that connects parents with checked home tutors"
 requires-python = ">=3.12"
 dependencies = [
   "aiogram>=3.34,<4",
+  "aiohttp>=3.11,<4",
   "sqlalchemy[asyncio]>=2.0.40,<3",
   "asyncpg>=0.30",
   "alembic>=1.14",
@@ -24,7 +25,7 @@ build-backend = "setuptools.build_meta"
 include = ["app*"]
 
 [tool.setuptools.package-data]
-app = ["locales/*.json"]
+app = ["locales/*.json", "web/static/*", "web/static/fonts/*"]
 
 [tool.pytest.ini_options]
 asyncio_mode = "auto"

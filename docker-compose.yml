@@ -17,6 +17,9 @@ services:
     env_file: .env
     environment:
       DATABASE_URL: postgresql+asyncpg://tutoring:${POSTGRES_PASSWORD}@db:5432/tutoring
+      PORT: "8080"
+    # Only this machine can reach it. Put an HTTPS proxy in front.
+    ports: ["127.0.0.1:8080:8080"]
     depends_on:
       db: {condition: service_healthy}
 volumes:

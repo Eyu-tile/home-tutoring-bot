@@ -11,6 +11,7 @@ DEFAULTS = {
     "offer_hours": "24",
     "invoice_lead_days": "7",
     "lesson_minutes": "60",
+    "tutor_share_percent": "",  # not set: tutors see their lessons, but no amount
     "payment_instructions": "",
 }
 # Allowed range of each numeric setting
@@ -20,6 +21,7 @@ LIMITS = {
     "offer_hours": (1, 168),
     "invoice_lead_days": (1, 20),
     "lesson_minutes": (30, 180),
+    "tutor_share_percent": (1, 100),
 }
 
 

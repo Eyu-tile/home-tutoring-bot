@@ -20,6 +20,26 @@ Rules worth knowing:
 - A reported problem puts the lesson on hold. A safety concern also suspends the tutor at once.
 - The sibling discount goes to every child except the one with the highest weekly price.
 
+## Dashboards
+
+Each person opens their own dashboard from the button beside the message box, or from **📊 Open dashboard** in the menu.
+It works on the same records as the chat, on a phone or a computer.
+
+| Who | Pages |
+| --- | --- |
+| Parent | Next lesson, scores and goal, exam countdown, lesson updates, invoices, rating the tutor, asking for another tutor |
+| Tutor | Today, lesson form, students, job offers, free times, confirmed lessons and earnings |
+| Coordinator | Waiting requests, matching tutors, running lessons, problems, tutors with ratings |
+| Admin | All of that, plus an overview, payments, tutor approval, partner links, prices, rules, lists and team |
+
+The address `/` is a public page with your real prices. Telegram opens dashboards only from a public **https** address:
+
+1. Point a domain, or your host's address, at port 8080 with HTTPS in front of it.
+2. Put that address in `WEB_URL` in `.env` and start the bot again. Without it, the bot works and shows no dashboard button.
+3. Set **Rules → Tutor's share of the lesson price** so tutors see what they earn.
+
+There are no passwords. Telegram signs every visit with the bot token, and a sign-in ends after 24 hours.
+
 ## Run it
 
 You need Docker, and a bot token from [@BotFather](https://t.me/BotFather).
@@ -66,6 +86,7 @@ TEST_DATABASE_URL=postgresql+asyncpg://tutoring:tutoring@localhost:5432/tutoring
 
 - `app/services` holds the business rules. Every permission is checked there, not only by hiding a button.
 - `app/bot` holds the screens. `ctx.py` explains how they are written.
+- `app/web` holds the dashboards: one Python file and one script in `static` for each kind of person. There is no build step.
 - `app/locales` holds all text. A test fails if a language misses one.
 - `app/jobs.py` runs every minute: expired offers, automatic confirmation, reminders and monthly invoices.
 - After changing `app/models.py`, run `alembic revision --autogenerate -m "what changed"`.
@@ -76,4 +97,5 @@ TEST_DATABASE_URL=postgresql+asyncpg://tutoring:tutoring@localhost:5432/tutoring
 - Coordinator and admin screens are in English only.
 - Tutor documents stay on Telegram's servers; the database holds only references to them.
 - Payments are marked by hand, and tutor pay is worked out from the **Lessons for pay** file.
-- Rescheduling, lesson reminders and ratings come in phase 2, the parent dashboard in phase 3, online payment in phase 4.
+- Rescheduling and lesson reminders come next, then online payment.
+- Registering as a parent or tutor, and the level check, happen in the chat, not on the dashboard.

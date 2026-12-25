@@ -1,6 +1,8 @@
 """Prices, monthly invoices, the sibling discount and credit."""
 
 import calendar
+import csv
+import io
 from datetime import UTC, date, datetime, timedelta
 
 from sqlalchemy import func, select
@@ -243,6 +245,17 @@ async def remind_unpaid(s: AsyncSession, invoice_id: int) -> None:
     if invoice.status == InvoiceStatus.UNPAID and not invoice.reminded and invoice.due_date <= clock.today():
         invoice.reminded = True
         notify(s, invoice.parent_id, "parent.invoice_due", **await invoice_text(s, invoice))
+
+
+async def lessons_csv(s: AsyncSession, actor: User, month: date) -> tuple[bytes, str]:
+    """The export as a file that opens in a spreadsheet, and its name."""
+    out = io.StringIO()
+    writer = csv.writer(out)
+    writer.writerow(["tutor_id", "tutor", "subject", "lesson_id", "start", "parent_paid_birr", "confirmed_by"])
+    for row in await lessons_export(s, actor, month):
+        # Names come from users; a leading symbol could run as a formula in a spreadsheet.
+        writer.writerow([f"'{x}" if isinstance(x, str) and x[:1] in "=+-@" else x for x in row])
+    return out.getvalue().encode("utf-8-sig"), f"lessons-{month:%Y-%m}.csv"
 
 
 async def lessons_export(s: AsyncSession, actor: User, month: date) -> list[list]:

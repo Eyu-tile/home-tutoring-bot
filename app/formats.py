@@ -30,6 +30,25 @@ def to_ethiopian(d: date) -> tuple[int, int, int]:
     return year, n // 30 + 1, n % 30 + 1
 
 
+def from_ethiopian(year: int, month: int, day: int) -> date:
+    """The reverse. Raises ValueError for a day that does not exist."""
+    found = date.fromordinal(1723856 - 1721425 + 365 * year + year // 4 + 30 * (month - 1) + day - 1)
+    if to_ethiopian(found) != (year, month, day):
+        raise ValueError("no such day")
+    return found
+
+
+def format_short(lang: str, calendar: str, d: date) -> str:
+    """Day and month only, for small places such as a chart."""
+    if calendar == "ethiopian":
+        _, month, day = to_ethiopian(d)
+        name = ETHIOPIAN_MONTHS[lang][month - 1]
+    else:
+        month, day, name = d.month, d.day, MONTHS[lang][d.month - 1]
+    name = name if lang == "am" else name[:3]
+    return f"{day} {name}" if lang == "en" else f"{name} {day}"
+
+
 def format_date(lang: str, calendar: str, d: date) -> str:
     if calendar == "ethiopian":
         year, month, day = to_ethiopian(d)

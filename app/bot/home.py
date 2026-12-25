@@ -6,6 +6,7 @@ from sqlalchemy import func, select
 
 from app import clock, i18n
 from app.bot.ctx import Ctx, action, step
+from app.config import config
 from app.models import (
     OPEN_REQUEST,
     Complaint,
@@ -23,6 +24,7 @@ from app.services.core import AppError, audit, notify_staff
 
 async def show(c: Ctx) -> None:
     user = c.user
+    dashboard = [c.btn("btn.dashboard", config().app_url)] if config().app_url else []
     if user.language is None:
         await c.say("🌍 ቋንቋ ይምረጡ · Afaan filadhu · Choose a language",
                     [[(name, f"lang:{code}")] for code, name in i18n.LANGUAGE_NAMES.items()])
@@ -30,7 +32,7 @@ async def show(c: Ctx) -> None:
     b = c.btn
     settings = [b("btn.settings", "set:home")]
     if user.role == Role.PARENT:
-        rows = [[b("btn.find_tutor", "pa:new")], [b("btn.children", "pa:kids"), b("btn.requests", "pa:reqs")],
+        rows = [dashboard, [b("btn.find_tutor", "pa:new")], [b("btn.children", "pa:kids"), b("btn.requests", "pa:reqs")],
                 [b("btn.lessons", "pa:lessons"), b("btn.invoices", "pa:inv")],
                 [b("btn.prices", "in:prices"), *await _check_button(c)], settings]
         await c.say(c.t("home.parent", name=user.name), rows)
@@ -40,11 +42,11 @@ async def show(c: Ctx) -> None:
         if tutor.status == TutorStatus.REJECTED:
             rows.insert(0, [b("btn.apply_again", "reg:tutor")])
         elif tutor.status != TutorStatus.PENDING:
-            rows = [[b("btn.offers", "tu:offers")], [b("btn.lessons", "tu:lessons"), b("btn.my_students", "tu:students")],
+            rows = [dashboard, [b("btn.offers", "tu:offers")], [b("btn.lessons", "tu:lessons"), b("btn.my_students", "tu:students")],
                     [b("btn.free_times", "tu:slots")], settings]
         await c.say(c.t(f"home.tutor_{tutor.status}", name=user.name), rows)
     elif user.role in (Role.COORDINATOR, Role.ADMIN):
-        await _staff(c, settings)
+        await _staff(c, dashboard, settings)
     else:
         rows = [[b("btn.find_tutor", "reg:parent")], [b("btn.see_tutors", "in:tutors"), b("btn.prices", "in:prices")],
                 [b("btn.sample_update", "in:sample"), *await _check_button(c)], [b("btn.become_tutor", "reg:tutor")],
@@ -56,7 +58,7 @@ async def _check_button(c: Ctx) -> list:
     return [c.btn("btn.level_check", "lc:start")] if await growth.available_checks(c.s) else []
 
 
-async def _staff(c: Ctx, settings: list) -> None:
+async def _staff(c: Ctx, dashboard: list, settings: list) -> None:
     async def count(q):
         return await c.s.scalar(q)
 
@@ -65,7 +67,7 @@ async def _staff(c: Ctx, settings: list) -> None:
     overdue = await count(select(func.count()).where(
         Request.status.in_([RequestStatus.NEW, RequestStatus.IN_REVIEW]), Request.created_at < clock.now() - timedelta(days=1)))
     problems = await count(select(func.count()).where(Complaint.resolved_at.is_(None)))
-    rows = [[b("staff.btn.requests", "co:list", count=waiting), b("staff.btn.problems", "co:cases", count=problems)],
+    rows = [dashboard, [b("staff.btn.requests", "co:list", count=waiting), b("staff.btn.problems", "co:cases", count=problems)],
             [b("staff.btn.running", "co:active")]]
     if c.user.role == Role.ADMIN:
         tutors = await count(select(func.count()).where(Tutor.status == TutorStatus.PENDING))

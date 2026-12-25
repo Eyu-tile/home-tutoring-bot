@@ -20,10 +20,13 @@ from aiogram.types import Chat, Message, User
 from sqlalchemy import select
 
 from app import i18n, jobs
+from app.bot import home
 from app.bot.outbox import flush
 from app.bot.router import make_dispatcher
+from app.config import Config
 from app.models import Invoice, Lesson, Tutor
 from app.models import User as Person
+from app.services import people
 
 TAG = re.compile(r"</?(b|code)>")
 
@@ -47,7 +50,7 @@ class FakeTelegram(BaseSession):
         markup = getattr(method, "reply_markup", None)
         for row in markup.inline_keyboard if markup else []:
             for button in row:
-                assert len(button.callback_data.encode()) <= 64
+                assert button.web_app or len(button.callback_data.encode()) <= 64
         self.number += 1
         return Message(message_id=self.number, date=datetime.now(UTC), chat=Chat(id=method.chat_id, type="private"), text=text)
 
@@ -355,3 +358,17 @@ async def test_level_check(app):
     for _ in range(8):
         await child.press("2")
     assert "Result: 8 of 8" in child.new() and "Find a tutor" in str(child.buttons()[:2])
+
+
+async def test_dashboard_button_needs_an_address(app, monkeypatch):
+    parent = Phone(app, 60)
+    await parent.say("/start")
+    await parent.press("English")
+    assert not any("dashboard" in text for text, _ in parent.buttons())
+    async with app.sm.begin() as s:
+        user = await s.scalar(select(Person).where(Person.telegram_id == 60))
+        await people.register_parent(s, user, "Hana", "0911234567", 1)
+    monkeypatch.setattr(home, "config", lambda: Config(web_url="https://x.example"))
+    await parent.say("/start")
+    button = app.telegram.sent[-1].reply_markup.inline_keyboard[0][0]
+    assert (button.text, button.web_app.url) == ("📊 Open dashboard", "https://x.example/app")

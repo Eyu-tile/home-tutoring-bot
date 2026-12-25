@@ -14,7 +14,13 @@ from dataclasses import dataclass
 from aiogram import Bot
 from aiogram.exceptions import TelegramBadRequest
 from aiogram.fsm.context import FSMContext
-from aiogram.types import CallbackQuery, InlineKeyboardButton, InlineKeyboardMarkup, Message
+from aiogram.types import (
+    CallbackQuery,
+    InlineKeyboardButton,
+    InlineKeyboardMarkup,
+    Message,
+    WebAppInfo,
+)
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app import i18n
@@ -46,7 +52,12 @@ def step(name: str, *kinds: str):
 
 
 def keyboard(rows) -> InlineKeyboardMarkup | None:
-    rows = [[InlineKeyboardButton(text=html.unescape(label)[:60], callback_data=data) for label, data in row] for row in rows if row]
+    """Rows of (label, data). Data that starts with https:// opens the dashboard inside Telegram."""
+    def make(label: str, data: str) -> InlineKeyboardButton:
+        target = {"web_app": WebAppInfo(url=data)} if data.startswith("https://") else {"callback_data": data}
+        return InlineKeyboardButton(text=html.unescape(label)[:60], **target)
+
+    rows = [[make(*button) for button in row] for row in rows if row]
     return InlineKeyboardMarkup(inline_keyboard=rows) if rows else None
 
 

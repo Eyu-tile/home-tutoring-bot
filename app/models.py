@@ -356,6 +356,27 @@ class LessonReport(Base):
     comment: Mapped[str | None]
 
 
+class Goal(Base):
+    """What a parent aims for in one subject. Kept per child, so it survives a change of tutor."""
+
+    __tablename__ = "goals"
+    child_id: Mapped[int] = mapped_column(ForeignKey("children.id"), primary_key=True)
+    subject_id: Mapped[int] = mapped_column(ForeignKey("subjects.id"), primary_key=True)
+    target: Mapped[int | None] = mapped_column(CheckConstraint("target BETWEEN 1 AND 100", name="goal_target"))  # percent
+    exam_date: Mapped[date | None]
+
+
+class Rating(Base):
+    """A parent's opinion of a tutor. Only staff see it."""
+
+    __tablename__ = "ratings"
+    assignment_id: Mapped[int] = mapped_column(ForeignKey("assignments.id"), primary_key=True)
+    tutor_id: Mapped[int] = fk("tutors.user_id")
+    stars: Mapped[int] = mapped_column(CheckConstraint("stars BETWEEN 1 AND 5", name="rating_stars"))
+    text: Mapped[str | None]
+    updated_at: Mapped[datetime]
+
+
 class Complaint(Id, Base):
     __tablename__ = "complaints"
     lesson_id: Mapped[int] = fk("lessons.id")

@@ -10,6 +10,8 @@ import pytest
 from app import formats, i18n
 from app.bot import router  # noqa: F401
 from app.bot.ctx import STEPS
+from app.models import OfferStatus
+from app.services.catalog import LISTS
 from app.services.core import DEFAULTS
 
 CODE = "\n".join(p.read_text("utf-8") for p in Path("app").rglob("*.py"))
@@ -39,6 +41,30 @@ def test_every_key_in_the_code_exists():
     unknown = {k for k in used if k.split(".")[0] in prefixes and k not in i18n.TEXTS["en"] and k not in steps}
     assert unknown <= {"tutors.user_id", "requests.id", "lessons.id", "invoices.id", "children.id"}
     assert all(f"staff.rule.{k}" in i18n.TEXTS["en"] for k in DEFAULTS)
+
+
+def test_every_key_in_the_pages_exists():
+    pages = {p.name: p.read_text("utf-8") for p in Path("app/web/static").glob("*.js")}
+    every = "\n".join(pages.values())
+    used = set(re.findall(r'"((?:web|btn|problem)\.[a-z_.0-9]*[a-z_0-9])"', every))
+    used |= {f"staff.web.{k}" for k in re.findall(r'\bw\("([a-z_.]*[a-z])"', pages["staff.js"])}
+    used |= {f"staff.web.{k}" for a, b in re.findall(r'\bw\([^()"]*\? "([a-z_]+)" : "([a-z_]+)"', pages["staff.js"]) for k in (a, b)}
+    built = {
+        "step_": ["opened", "checked", "registered", "requested", "paid"], "offer_": list(OfferStatus), "tutor_": ["approved", "pending", "suspended"],
+        "list_": list(LISTS), "add_": list(LISTS), "empty_": list(LISTS), "invite_": ["coordinator", "admin"],
+    }
+    used |= {f"staff.web.{k}{v}" for k, values in built.items() for v in values}
+    used |= {f"staff.web.{k}{end}" for k in ("prices", "rules", "lists", "team", "reject", "suspend", "count_lesson", "credit_lesson", "close_problem")
+             for end in ("", "_text")}
+    assert len(used) > 250
+    assert not used - set(i18n.TEXTS["en"])
+
+
+def test_ethiopian_dates_go_both_ways():
+    for n in range(date(2023, 1, 1).toordinal(), date(2032, 1, 1).toordinal()):
+        assert formats.from_ethiopian(*formats.to_ethiopian(date.fromordinal(n))) == date.fromordinal(n)
+    with pytest.raises(ValueError):
+        formats.from_ethiopian(2019, 13, 7)
 
 
 def test_no_text_in_the_code():

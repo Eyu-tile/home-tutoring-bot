@@ -1,6 +1,5 @@
 """Tutor approval, money, lists, partners and staff. English only for now."""
 
-import csv
 import io
 import re
 from datetime import timedelta
@@ -16,7 +15,6 @@ from app.bot.info import price_table, profile_text
 from app.bot.parent import named_choices
 from app.formats import parse_money
 from app.models import (
-    Area,
     Grade,
     Invoice,
     InvoiceStatus,
@@ -29,7 +27,8 @@ from app.models import (
     TutorStatus,
     User,
 )
-from app.services import billing, growth, people
+from app.services import billing, catalog, growth, people
+from app.services.catalog import LISTS
 from app.services.core import DEFAULTS, AppError, audit, set_setting, setting
 
 A = Role.ADMIN
@@ -64,7 +63,7 @@ async def tutor(c: Ctx, tutor_id: int) -> None:
         rows.append([c.btn("staff.btn.reject", f"ad:no:{tutor_id}")])
     if x.status == TutorStatus.APPROVED:
         rows.append([c.btn("staff.btn.suspend", f"ad:stop:{tutor_id}")])
-    head = c.t("staff.tutor", name=user.name, phone=user.phone, status=x.status, reason=x.reason or "–", slots=i18n.slots(x.slots))
+    head = c.t("staff.tutor", name=user.name, phone=user.phone, status=x.status, reason=x.reason or "–", slots=i18n.free_times(x.slots))
     await c.say(f"{head}\n\n{await profile_text(c, x)}", [*rows, [c.btn(*MENU)]])
 
 
@@ -174,13 +173,7 @@ async def credit_amount(c: Ctx, text: str) -> None:
 async def lessons_file(c: Ctx) -> None:
     this = clock.today().replace(day=1)
     for month in ((this - timedelta(days=1)).replace(day=1), this):
-        out = io.StringIO()
-        writer = csv.writer(out)
-        writer.writerow(["tutor_id", "tutor", "subject", "lesson_id", "start", "parent_paid_birr", "confirmed_by"])
-        for row in await billing.lessons_export(c.s, c.user, month):
-            # Names come from users; a leading symbol could run as a formula in a spreadsheet.
-            writer.writerow([f"'{x}" if isinstance(x, str) and x[:1] in "=+-@" else x for x in row])
-        file = BufferedInputFile(out.getvalue().encode("utf-8-sig"), f"lessons-{month:%Y-%m}.csv")
+        file = BufferedInputFile(*await billing.lessons_csv(c.s, c.user, month))
         await c.bot.send_document(c.chat_id, file, caption=f"Confirmed lessons, {month:%Y-%m}")
 
 
@@ -215,9 +208,6 @@ async def price(c: Ctx, text: str) -> None:
 
 
 # Areas, subjects and topics
-
-LISTS = {"area": Area, "subject": Subject, "topic": Topic}
-
 
 @action("ad:lists", A)
 async def lists(c: Ctx) -> None:
@@ -259,9 +249,7 @@ async def show_list(c: Ctx, kind: str, subject: int = 0, grade: int = 0) -> None
 async def list_toggle(c: Ctx, value: str) -> None:
     """Hide or show an entry. Nothing is deleted, because old records point at it."""
     d = await c.data()
-    item = await c.s.get(LISTS[d["kind"]], int(value))
-    item.active = not item.active
-    audit(c.s, c.user, "list_toggle", f"{d['kind']}:{item.id}", active=item.active)
+    await catalog.toggle(c.s, c.user, d["kind"], int(value))
     await show_list(c, d["kind"], d["subject"], d["grade"])
 
 
@@ -272,9 +260,7 @@ async def list_add(c: Ctx, text: str) -> None:
         parts = [x.strip() for x in line.split("|")]
         if len(parts) != 3 or not all(parts):
             raise AppError("staff.error.names", line=line)
-        extra = {"subject_id": d["subject"], "grade_id": d["grade"]} if d["kind"] == "topic" else {}
-        c.s.add(LISTS[d["kind"]](name_en=parts[0], name_am=parts[1], name_om=parts[2], active=True, **extra))
-        audit(c.s, c.user, "list_add", d["kind"], name=parts[0])
+        await catalog.add(c.s, c.user, d["kind"], parts, d["subject"], d["grade"])
     await c.s.flush()
     await show_list(c, d["kind"], d["subject"], d["grade"])
 

@@ -25,6 +25,10 @@ def date(value: Date) -> dict:
     return {"_": "date", "v": value.isoformat()}
 
 
+def short(value: Date) -> dict:
+    return {"_": "short", "v": value.isoformat()}
+
+
 def when(value: datetime) -> dict:
     return {"_": "when", "v": value.isoformat()}
 
@@ -43,6 +47,11 @@ def word(key: str, **params) -> dict:
 
 def slots(value: list) -> dict:
     return {"_": "slots", "v": value}
+
+
+def free_times(value: list) -> dict:
+    """When a tutor is free, from and until, with days that share the same hours together."""
+    return {"_": "free", "v": value}
 
 
 def join(items: list, sep: str = ", ") -> dict:
@@ -64,6 +73,8 @@ def render(reader, value) -> str:
     match value["_"]:
         case "date":
             return formats.format_date(lang, cal, Date.fromisoformat(v))
+        case "short":
+            return formats.format_short(lang, cal, Date.fromisoformat(v))
         case "when":
             dt = formats.local(datetime.fromisoformat(v))
             time = render(reader, clock(dt.hour * 60 + dt.minute))
@@ -78,6 +89,11 @@ def render(reader, value) -> str:
             return t(reader, v, **value["p"])
         case "slots":
             return "; ".join(f"{formats.WEEKDAYS[lang][d]} {render(reader, clock(s))}" for d, s, _ in v)
+        case "free":
+            days = {}
+            for d, s, e in sorted(v):
+                days.setdefault((s, e), []).append(formats.WEEKDAYS[lang][d])
+            return "; ".join(f"{', '.join(names)} {render(reader, clock(s))} – {render(reader, clock(e))}" for (s, e), names in days.items())
         case "join":
             return value["s"].join(render(reader, x) for x in v)
     raise ValueError(f"unknown value {value!r}")
