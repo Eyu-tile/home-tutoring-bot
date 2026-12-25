@@ -112,7 +112,10 @@ async def test_public_page_shows_only_real_prices(site, s, w):
     await w.price(grade=6, birr=300)
     await s.commit()
     page = await (await site.client.get("/")).text()
-    assert "<strong>300 birr</strong>" in page and "350 birr" in page and "https://t.me/test_bot" in page
+    assert "<strong>300 birr</strong>" in page and "https://t.me/test_bot" in page
+    first, second = page.split("<ul id=")[1:]
+    assert "350 birr" in first and "300 birr" not in first and "300 birr" in second
+    assert "<table" not in page
 
 
 async def test_parent_sees_only_their_own_family(site, s, w, time):
