@@ -110,7 +110,7 @@ export function gauge(percent, text, value) {
     return `M${(60 + 46 * x).toFixed(1)} ${(60 + 46 * y).toFixed(1)}L${(60 + 54 * x).toFixed(1)} ${(60 + 54 * y).toFixed(1)}`;
   };
   const ticks = (from, to) => Array.from({ length: to - from }, (_, i) => tick(from + i)).join("");
-  return h(".gauge", svg(`<svg aria-hidden="true" viewBox="0 0 120 120"><path d="${ticks(filled, 72)}" stroke="rgba(255,255,255,.42)" stroke-width="1.6"/><path d="${ticks(0, filled)}" stroke="#9bdcff" stroke-width="2.2"/></svg>`),
+  return h(".gauge", svg(`<svg aria-hidden="true" viewBox="0 0 120 120"><path d="${ticks(filled, 72)}" stroke="#8fb0cb" stroke-width="1.6"/><path d="${ticks(0, filled)}" stroke="#0f74c4" stroke-width="2.2"/></svg>`),
     h("div", h("span", text), h("strong", value)));
 }
 
@@ -125,14 +125,14 @@ export function chart(all, target) {
   const y = (p) => base - ((p - low) / (100 - low)) * (base - top);
   const path = "M" + scores.map((s, i) => `${x(i).toFixed(1)} ${y(s.percent).toFixed(1)}`).join("L");
   const size = narrow ? 14 : 16;
-  const points = scores.map((s, i) => `<circle cx="${x(i)}" cy="${y(s.percent)}" r="7" fill="#0a3c7c" stroke="#fff" stroke-width="5"/>
-<text x="${x(i)}" y="${y(s.percent) - 17}" text-anchor="middle" font-size="${size}" font-weight="700" fill="#fff" stroke="#114a8c" stroke-width="4" paint-order="stroke">${plain(s.score)}</text>
-<text x="${x(i)}" y="${H - 10}" text-anchor="middle" font-size="${size - 1}" fill="#e9f4fe">${plain(s.date)}</text>`).join("");
-  const goal = target ? `<path d="M8 ${y(target)}H${W - 8}" stroke="#ffd9a8" stroke-width="2" stroke-dasharray="6 6"/>` : "";
+  const points = scores.map((s, i) => `<circle cx="${x(i)}" cy="${y(s.percent)}" r="7" fill="#fff" stroke="#1d86cf" stroke-width="5"/>
+<text x="${x(i)}" y="${y(s.percent) - 17}" text-anchor="middle" font-size="${size}" font-weight="700" fill="#04121c" stroke="#dcefff" stroke-width="4" paint-order="stroke">${plain(s.score)}</text>
+<text x="${x(i)}" y="${H - 10}" text-anchor="middle" font-size="${size - 1}" fill="#33475a">${plain(s.date)}</text>`).join("");
+  const goal = target ? `<path d="M8 ${y(target)}H${W - 8}" stroke="#04121c" stroke-width="1.5" stroke-dasharray="6 6"/>` : "";
   const spoken = scores.map((s) => `${s.date}: ${s.score}`).join(", ") + (target ? `. ${t("web.goal")}: ${target}%` : "");
   return svg(`<svg class="chart" role="img" aria-label="${plain(spoken)}" viewBox="0 0 ${W} ${H}">
-<path d="${path}L${x(scores.length - 1)} ${base}L${x(0)} ${base}Z" fill="rgba(143,214,255,.26)"/>${goal}<path d="M8 ${base}H${W - 8}" stroke="rgba(255,255,255,.4)"/>
-<path d="${path}" fill="none" stroke="#8fd6ff" stroke-width="5" stroke-linejoin="round"/>${points}</svg>`);
+<path d="${path}L${x(scores.length - 1)} ${base}L${x(0)} ${base}Z" fill="rgba(29,134,207,.24)"/>${goal}<path d="M8 ${base}H${W - 8}" stroke="#7fa3c0"/>
+<path d="${path}" fill="none" stroke="#1d86cf" stroke-width="5" stroke-linejoin="round"/>${points}</svg>`);
 }
 
 // ---------- forms
