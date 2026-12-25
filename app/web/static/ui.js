@@ -35,7 +35,7 @@ const plain = (text) => String(text).replace(/[&<>"]/g, (x) => ({ "&": "&amp;", 
 
 // ---------- server
 
-async function ask(method, name, data) {
+async function call(method, name, data) {
   const url = "/api/" + name + (method === "GET" && data ? "?" + new URLSearchParams(data) : "");
   const answer = await fetch(url, {
     method, headers: { Authorization: "tma " + (tg?.initData ?? ""), "Content-Type": "application/json" },
@@ -48,14 +48,14 @@ async function ask(method, name, data) {
   }
   return answer;
 }
-export const load = async (name, data) => (await ask("GET", name, data)).json();
-export const send = async (name, data) => (await ask("POST", name, data)).json();
+export const load = async (name, data) => (await call("GET", name, data)).json();
+export const send = async (name, data) => (await call("POST", name, data)).json();
 
 const pictures = new Map();
 export function photo(query, name, className = "photo") {
   const holder = h("." + className, { "aria-hidden": "true" }, name.slice(0, 1));
   const key = JSON.stringify(query);
-  if (!pictures.has(key)) pictures.set(key, ask("GET", "photo", query).then((x) => x.blob()).then((x) => URL.createObjectURL(x)));
+  if (!pictures.has(key)) pictures.set(key, call("GET", "photo", query).then((x) => x.blob()).then((x) => URL.createObjectURL(x)));
   pictures.get(key).then((src) => holder.replaceWith(h("img." + className, { src, alt: name })), () => pictures.delete(key));
   return holder;
 }
@@ -66,6 +66,31 @@ export function toast(text) {
   document.body.append(el);
   setTimeout(() => el.remove(), 4500);
 }
+
+// ---------- pictures
+
+const ICONS = {
+  home: "M4 11 12 4l8 7v8a1 1 0 0 1-1 1h-4v-6H9v6H5a1 1 0 0 1-1-1z",
+  book: "M11 6C9 4.5 6.5 4 3.5 4v14.5c3 0 5.5.5 7.5 2 2-1.5 4.5-2 7.5-2V4C15.5 4 13 4.5 11 6zv14.5",
+  chart: "M5 20v-7M12 20V4M19 20v-11",
+  wallet: "M18 8V5H6.5a2.5 2.5 0 0 0 0 5H20v9.5H6.5A2.5 2.5 0 0 1 4 17V7.5M16 14.700h.1",
+  people: "M9 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7ZM2.5 20c.3-4 3-6 6.5-6s6.200 2 6.5 6M16 4.300a3.5 3.5 0 0 1 0 6.400M18 14.400c2 .8 3.300 2.700 3.5 5.600",
+  mail: "M4 6h16v12H4zM4 7l8 6 8-6",
+  list: "M9 6h11M9 12h11M9 18h11M4.5 6h.1M4.5 12h.1M4.5 18h.1",
+  alert: "M12 4 2.5 20h19zM12 10v4.5M12 17.300h.1",
+  link: "M10 14a4 4 0 0 0 6 .4l3-3a4 4 0 0 0-5.700-5.700L12 7M14 10a4 4 0 0 0-6-.4l-3 3a4 4 0 0 0 5.700 5.700L12 17",
+  settings: "M4 7h9M19 7h1M4 17h1M11 17h9M16 9.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5ZM8 19.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5Z",
+  search: "M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14ZM20.5 20.5 16 16",
+  clock: "M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18ZM12 7v5l3.5 2",
+  back: "M20 12H4M10 6l-6 6 6 6",
+  next: "M4 12h16M14 6l6 6-6 6",
+  plus: "M12 5v14M5 12h14",
+  edit: "M4 20l1-4.5L16.5 4 20 7.5 8.5 19z",
+  close: "M6 6l12 12M18 6 6 18",
+};
+export const icon = (name) => svg(`<svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="${ICONS[name]}"/></svg>`);
+export const art = (name) => h("img.art", { src: `/static/art/${name}.webp`, alt: "" });
+export const round = (name, text, onclick, kind = "") => h("button.round", { type: "button", class: kind, "aria-label": text, title: text, onclick }, icon(name));
 
 // ---------- pieces
 
@@ -83,20 +108,32 @@ export const actions = (...items) => h(".actions", ...items);
 export const row = (...items) => h(".row", ...items);
 export const soft = (...text) => h("p.soft", ...text);
 
-export function card(title, { kind = "", side = null, width = null } = {}, ...body) {
-  return h("section.card", { class: kind, style: width && `--w:${width}px` },
-    title && h("header", h("h2", title), side), ...body);
+export function card(title, { kind = "", side = null, width = null, picture = null } = {}, ...body) {
+  return h("section.card", { class: kind + (picture ? " with-art" : ""), style: width && `--w:${width}px` },
+    title && h("header", h("h2", title), side), ...body, picture && art(picture));
 }
-export const title = (name, text, side = null, cap = false) =>
-  h(".title", { class: cap ? "with-cap" : "" }, h("div", h("h1", name), text && h("p", text)), side, cap && h(".cap", CAP.cloneNode(true)));
+export const title = (name, text, side = null) => h(".title", h("div", h("h1", name), text && h("p", text)), side);
+export const section = (name, side) => h(".section", h("h2", name), side);
+export const ask = (iconName, text, action) => h(".ask", icon(iconName), h("span", text), action);
+export const tiles = (...items) => h(".tiles", ...items);
+/* A small coloured card with a picture. `side` is the round button in its glass bar. */
+export const tile = (name, kind, badge, picture, text, side) =>
+  h("section.tile", { class: kind }, h("h2", name), badge && chip(badge), art(picture), h(".glass", h("span", text), side));
+const COLOURS = ["leaf", "sky", "sun", "rose", "lime"];
+export const shortcuts = (items) => h(".shortcuts", items.map(([iconName, text, onclick, count], i) =>
+  h("button", { type: "button", onclick }, h("i", { class: COLOURS[i % 5] }, icon(iconName)), text, count > 0 && h("span.count", count))));
+/* One big card with a picture, and buttons under it. */
+export const poster = ({ top, ghost, name, picture = "books", bar }, text, ...buttons) =>
+  h(".poster", h("section.sun", top && chip(top), h("h1", ghost && h("span", ghost), name), art(picture), bar && h(".glass", bar)), text && h("p.big", text), ...buttons);
 export const figure = (value, text) => h(".figure", h("strong", value), h("span.soft", text));
-export const stat = (value, text, kind = "") => card(null, { kind: "stat " + kind }, figure(value, text));
+export const stat = (value, text, kind) => h("section.tile.stat", { class: kind }, h("strong", value), h("span", text));
 export const line = (name, text, ...side) =>
   h("li", h("div", h("strong", name), text && h("span.soft", text)), side.length > 0 && h(".side", ...side));
 export const lines = (...items) => h("ul.lines", ...items);
 export const pairs = (items) => h("ul.pairs", items.filter(([, value]) => value).map(([name, value]) => h("li", h("span.soft", name), h("strong", value))));
 export const bar = (name, value, percent) =>
   h(".bar", h("div", h("span", name), h("strong", value)), h(".track", h("i", { style: `width:${Math.max(0, Math.min(100, percent || 0))}%` })));
+export const boxes = (items) => h("ul.boxes", items.filter(([, value]) => value).map(([name, value]) => h("li", h("span.soft", name), h("strong", value))));
 export function table(columns, rows) {
   const side = (i) => (columns[i].startsWith(">") ? "right" : null);
   return h(".scroll", h("table.table", h("thead", h("tr", columns.map((x, i) => h("th", { scope: "col", class: side(i) }, x.replace(">", ""))))),
@@ -110,13 +147,13 @@ export function gauge(percent, text, value) {
     return `M${(60 + 46 * x).toFixed(1)} ${(60 + 46 * y).toFixed(1)}L${(60 + 54 * x).toFixed(1)} ${(60 + 54 * y).toFixed(1)}`;
   };
   const ticks = (from, to) => Array.from({ length: to - from }, (_, i) => tick(from + i)).join("");
-  return h(".gauge", svg(`<svg aria-hidden="true" viewBox="0 0 120 120"><path d="${ticks(filled, 72)}" stroke="#8fb0cb" stroke-width="1.6"/><path d="${ticks(0, filled)}" stroke="#0f74c4" stroke-width="2.2"/></svg>`),
+  return h(".gauge", svg(`<svg aria-hidden="true" viewBox="0 0 120 120"><path d="${ticks(filled, 72)}" stroke="#b4c0b8" stroke-width="1.6"/><path d="${ticks(0, filled)}" stroke="#3d9a2d" stroke-width="2.2"/></svg>`),
     h("div", h("span", text), h("strong", value)));
 }
 
 // Test scores over time, in percent, so tests of different lengths compare. Shows the last six.
 export function chart(all, target) {
-  const narrow = matchMedia("(max-width: 900px)").matches;
+  const narrow = matchMedia("(max-width: 899px)").matches;
   const scores = all.slice(narrow ? -4 : -6);
   const [W, H, left, right] = narrow ? [340, 236, 34, 34] : [640, 256, 56, 40];
   const [top, base] = [48, H - 34];
@@ -125,14 +162,14 @@ export function chart(all, target) {
   const y = (p) => base - ((p - low) / (100 - low)) * (base - top);
   const path = "M" + scores.map((s, i) => `${x(i).toFixed(1)} ${y(s.percent).toFixed(1)}`).join("L");
   const size = narrow ? 14 : 16;
-  const points = scores.map((s, i) => `<circle cx="${x(i)}" cy="${y(s.percent)}" r="7" fill="#fff" stroke="#1d86cf" stroke-width="5"/>
-<text x="${x(i)}" y="${y(s.percent) - 17}" text-anchor="middle" font-size="${size}" font-weight="700" fill="#04121c" stroke="#dcefff" stroke-width="4" paint-order="stroke">${plain(s.score)}</text>
-<text x="${x(i)}" y="${H - 10}" text-anchor="middle" font-size="${size - 1}" fill="#33475a">${plain(s.date)}</text>`).join("");
-  const goal = target ? `<path d="M8 ${y(target)}H${W - 8}" stroke="#04121c" stroke-width="1.5" stroke-dasharray="6 6"/>` : "";
+  const points = scores.map((s, i) => `<circle cx="${x(i)}" cy="${y(s.percent)}" r="7" fill="#fff" stroke="#3d9a2d" stroke-width="5"/>
+<text x="${x(i)}" y="${y(s.percent) - 17}" text-anchor="middle" font-size="${size}" font-weight="700" fill="#16211d" stroke="#f1f4f1" stroke-width="4" paint-order="stroke">${plain(s.score)}</text>
+<text x="${x(i)}" y="${H - 10}" text-anchor="middle" font-size="${size - 1}" fill="#55625c">${plain(s.date)}</text>`).join("");
+  const goal = target ? `<path d="M8 ${y(target)}H${W - 8}" stroke="#16211d" stroke-width="1.5" stroke-dasharray="6 6"/>` : "";
   const spoken = scores.map((s) => `${s.date}: ${s.score}`).join(", ") + (target ? `. ${t("web.goal")}: ${target}%` : "");
   return svg(`<svg class="chart" role="img" aria-label="${plain(spoken)}" viewBox="0 0 ${W} ${H}">
-<path d="${path}L${x(scores.length - 1)} ${base}L${x(0)} ${base}Z" fill="rgba(29,134,207,.24)"/>${goal}<path d="M8 ${base}H${W - 8}" stroke="#7fa3c0"/>
-<path d="${path}" fill="none" stroke="#1d86cf" stroke-width="5" stroke-linejoin="round"/>${points}</svg>`);
+<path d="${path}L${x(scores.length - 1)} ${base}L${x(0)} ${base}Z" fill="rgba(143,208,111,.4)"/>${goal}<path d="M8 ${base}H${W - 8}" stroke="#b4c0b8"/>
+<path d="${path}" fill="none" stroke="#3d9a2d" stroke-width="5" stroke-linejoin="round"/>${points}</svg>`);
 }
 
 // ---------- forms
@@ -180,7 +217,7 @@ function slots(f, name, hint) {
     const [day, from = 960, to = 1080] = value ?? [Math.min(6, list.children.length)];
     const boxes = [select(days, day), select(times(from), from), ...(f.length ? [] : [select(times(to), to)])];
     boxes.forEach((x, i) => x.setAttribute("aria-label", t(["web.day", "web.from", "web.until"][i])));
-    const line = h(".slot", boxes, h("button.btn", { type: "button", "aria-label": t("web.remove"), onclick: () => line.remove() }, "✕"));
+    const line = h(".slot", boxes, round("close", t("web.remove"), () => line.remove()));
     line.read = () => boxes.map((x) => Number(x.value));
     list.append(line);
   };
@@ -188,7 +225,7 @@ function slots(f, name, hint) {
   return { el: h("fieldset.field", h("legend", name), list, h("button.link", { type: "button", onclick: () => add() }, t("web.add_time")), hint), read: () => [...list.children].map((x) => x.read()) };
 }
 
-export function form(fields, submitText, submit, { kind = "blue", extra = null } = {}) {
+export function form(fields, submitText, submit, { kind = "main", extra = null } = {}) {
   const made = fields.map((f) => (f instanceof Node ? { el: f } : { ...field(f), name: f.name, optional: f.optional }));
   const error = h("p.error", { role: "alert", hidden: true });
   const save = h("button.btn", { class: kind }, submitText);
@@ -211,7 +248,7 @@ export function form(fields, submitText, submit, { kind = "blue", extra = null }
 }
 
 /* A question on top of the page. Resolves once the change is saved, or with false when closed. */
-export function dialog(name, { text = null, fields = [], submit = t("web.save"), kind = "blue", action = null } = {}) {
+export function dialog(name, { text = null, fields = [], submit = t("web.save"), kind = "main", action = null } = {}) {
   return new Promise((resolve) => {
     let done = false;
     const close = button(t("web.close"), () => box.close());
@@ -221,9 +258,4 @@ export function dialog(name, { text = null, fields = [], submit = t("web.save"),
     document.body.append(box);
     box.showModal();
   });
-}
-
-export let CAP = h("span");
-export async function loadCap() {
-  CAP = svg(await (await fetch("/static/cap.svg")).text());
 }

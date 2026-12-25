@@ -1,5 +1,5 @@
 // The parent dashboard.
-import { actions, bar, button, card, chart, chip, dialog, figure, form, gauge, h, label, line, lines, link, load, me, pairs, photo, row, send, soft, t, title } from "./ui.js";
+import { actions, ask, bar, boxes, button, card, chart, chip, dialog, figure, form, gauge, h, label, line, lines, link, load, me, pairs, photo, round, row, section, send, shortcuts, soft, t, tile, tiles, title } from "./ui.js";
 
 let child = null; // chosen child and subject, kept while moving between tabs
 let subject = null;
@@ -13,7 +13,7 @@ export async function parent(nav) {
   // ---------- questions
 
   const report = (lesson) => act(label("btn.problem"), {
-    text: t("web.problem_text"), submit: t("web.send"), kind: "black",
+    text: t("web.problem_text"), submit: t("web.send"), kind: "main",
     fields: [
       { name: "kind", label: t("web.problem_kind"), type: "choice", options: [["other", t("problem.other")], ["safety", t("problem.safety")]] },
       { name: "text", label: t("web.what_happened"), type: "area" },
@@ -32,7 +32,7 @@ export async function parent(nav) {
     action: (data) => send("rate", { assignment: course.assignment, ...data }),
   }, t("web.thanks"));
   const replace = (course) => act(label("btn.another_tutor"), {
-    text: t("web.replace_text"), submit: t("web.send"), kind: "black", fields: [{ name: "text", label: t("web.reason"), type: "area" }],
+    text: t("web.replace_text"), submit: t("web.send"), kind: "main", fields: [{ name: "text", label: t("web.reason"), type: "area" }],
     action: (data) => send("replace", { assignment: course.assignment, ...data }),
   }, t("web.sent"));
   const goal = (course) => act(t("web.goal_and_exam"), {
@@ -48,7 +48,7 @@ export async function parent(nav) {
     action: (data) => send("request/choose", { id: request.id, ...data }),
   }, t("web.chosen"));
   const cancel = (request) => act(label("btn.cancel_request"), {
-    text: request.subject, submit: label("btn.yes_cancel"), kind: "black", action: () => send("request/cancel", { id: request.id }),
+    text: request.subject, submit: label("btn.yes_cancel"), kind: "main", action: () => send("request/cancel", { id: request.id }),
   }, t("web.cancelled"));
 
   async function addChild() {
@@ -68,7 +68,7 @@ export async function parent(nav) {
     const kid = c.children.find((x) => x.id === child);
     const options = c.subjects.filter((x) => c.prices[`${kid.grade}:${x.id}`]).map((x) => [x.id, `${x.name}, ${c.prices[`${kid.grade}:${x.id}`][1]}`]);
     if (!options.length) return dialog(label("btn.find_tutor"), { text: t("web.no_prices") });
-    nav.open([h(".narrow", title(label("btn.find_tutor"), kid.name), h("section.card", form([
+    nav.open([h(".narrow", title(label("btn.find_tutor"), kid.name), form([
       { name: "subject", label: t("web.subject_price"), type: "choice", options },
       { name: "language", label: t("web.teaching_language"), type: "choice", value: me.lang, options: ["am", "om", "en"].map((x) => [x, t("lang." + x)]) },
       { name: "slots", label: t("web.lesson_times"), type: "slots", length: c.minutes, hint: t("web.lesson_length", { minutes: c.minutes }) },
@@ -78,7 +78,7 @@ export async function parent(nav) {
       await send("request", { child, ...data });
       nav.go("home");
       await nav.refresh(t("web.request_sent"));
-    }, { extra: button(t("web.back"), () => nav.go("home")) })))]);
+    }))], { word: label("btn.find_tutor") });
   }
 
   // ---------- pieces
@@ -94,14 +94,14 @@ export async function parent(nav) {
     return items.length ? h(".actions", items) : null;
   }
   function pill(text, on, onclick) {
-    const el = button(text, onclick, on ? "black" : "");
+    const el = button(text, onclick, on ? "on" : "");
     el.setAttribute("aria-pressed", String(on));
     return el;
   }
-  const heading = (cap) => {
+  const heading = () => {
     const c = course();
     const about = [kid().grade, c && (c.live ? t("web.subject_with", { subject: c.subject, name: c.tutor.name }) : c.subject)].filter(Boolean).join(", ");
-    return title(kid().name, about, chooser(), cap);
+    return title(kid().name, about, chooser());
   };
 
   function lessonDetails(x) {
@@ -113,21 +113,26 @@ export async function parent(nav) {
       ]) : soft(t("web.no_form_yet")),
       r?.photo && photo({ lesson: r.photo }, t("web.new_homework"), "homework"),
       r?.comment && h("p.quote", r.comment),
-      actions(x.status === "reported" && button(label("btn.confirm_lesson"), () => save("lesson/confirm", { id: x.id }, t("web.confirmed")), "blue"),
+      actions(x.status === "reported" && button(label("btn.confirm_lesson"), () => save("lesson/confirm", { id: x.id }, t("web.confirmed")), "main"),
         button(label("btn.problem"), () => report(x))),
     ];
   }
-  const state = (x) => chip(t("lesson_status." + x.status), { reported: "warn", confirmed: "blue", disputed: "warn" }[x.status]);
+  const state = (x) => chip(t("lesson_status." + x.status), { reported: "warn", confirmed: "good", disputed: "warn" }[x.status]);
 
-  function tutorFound(r) {
-    return card(t("web.tutor_found", { subject: r.subject }), { kind: "ice", width: 620 },
-      h(".beside", photo({ tutor: r.tutor.id }, r.tutor.name), h(".stack", h("strong.big", r.tutor.name), r.tutor.checked && h("span", chip(t("web.checked"), "blue")), h("span", r.tutor.languages))),
-      pairs([[t("web.subjects"), r.tutor.subjects], [t("web.grades"), r.tutor.grades], [t("web.lesson_times"), r.slots], [t("web.price"), r.price]]),
-      h("p.wrap.pre", r.tutor.bio),
-      actions(button(label("btn.choose_tutor"), () => choose(r), "blue"), button(label("btn.another_tutor"), () => save("request/refuse", { id: r.id }, t("web.searching")))));
+  const tutorFound = (r) => card(t("web.tutor_found", { subject: r.subject }), { kind: "leaf", width: 420 },
+    h(".beside", photo({ tutor: r.tutor.id }, r.tutor.name), h(".stack", h("strong.big", r.tutor.name), h("span", r.tutor.languages))),
+    actions(button(label("btn.see_tutor"), () => openTutor(r), "main")));
+  function openTutor(r) {
+    nav.open([h(".narrow",
+      r.tutor.checked && h("span", chip(t("web.checked"), "good")),
+      title(r.tutor.name, r.subject, h("div", h(".price", r.price), soft(t("web.price")))),
+      boxes([[t("web.subjects"), r.tutor.subjects], [t("web.grades"), r.tutor.grades], [t("web.teaching_language"), r.tutor.languages], [t("web.lesson_times"), r.slots]]),
+      h("p.big.wrap.pre", r.tutor.bio),
+      button(label("btn.choose_tutor"), () => choose(r), "main"),
+      button(label("btn.another_tutor"), () => save("request/refuse", { id: r.id }, t("web.searching"))))], { word: r.subject, person: r.tutor });
   }
   const waiting = (r) => card(r.subject, { side: chip(r.status) }, h("p", r.slots), r.waiting_payment && h("p", t("web.pay_to_start")),
-    actions(r.waiting_payment && button(t("web.tab.pay"), () => nav.go("pay"), "blue"), button(label("btn.cancel_request"), () => cancel(r))));
+    actions(r.waiting_payment && button(t("web.tab.pay"), () => nav.go("pay"), "main"), button(label("btn.cancel_request"), () => cancel(r))));
 
   function scoreCard(c) {
     const last = c.scores.at(-1);
@@ -137,46 +142,51 @@ export async function parent(nav) {
     return card(t("web.latest_score"), {}, h(".beside", gauge(last.percent, last.date, last.score),
       h("p.big", c.scores.length < 2 ? t("web.is_starting") : change > 0 ? t("web.higher", { n: change, first: first.score }) : change < 0 ? t("web.lower", { n: -change, first: first.score }) : t("web.same", { first: first.score }))));
   }
+  const untilExam = (c) => (c.exam.days === 0 ? t("web.today") : c.exam.days === 1 ? t("web.tomorrow") : t("web.days", { n: c.exam.days }));
   function goalCard(c) {
-    return card(t("web.exam"), {},
-      c.exam ? figure(c.exam.days === 0 ? t("web.today") : c.exam.days === 1 ? t("web.tomorrow") : t("web.days", { n: c.exam.days }), c.exam.date) : soft(t("web.no_exam")),
+    return card(t("web.exam"), {}, c.exam ? figure(untilExam(c), c.exam.date) : soft(t("web.no_exam")),
       c.topics > 0 && bar(t("web.topics_ready"), t("web.n_of", { n: c.ready, total: c.topics }), (100 * c.ready) / c.topics),
       c.target && h("p", t("web.goal"), ": ", h("strong", c.target + "%")),
       actions(button(c.exam || c.target ? t("web.change") : t("web.set_goal"), () => goal(c))));
+  }
+  function overview(c) {
+    const last = c.scores.at(-1);
+    return tiles(
+      tile(t("web.latest_score"), "rose", last?.date, "cup", last ? last.score : t("web.first_lesson_short"), round("next", t("web.all_scores"), () => nav.go("results"))),
+      tile(t("web.exam"), "lime", c.exam && untilExam(c), "clock", `${t("web.goal")} ${c.target ? c.target + "%" : ""}`, round("edit", t("web.goal_and_exam"), () => goal(c))));
   }
 
   // ---------- pages
 
   function home() {
-    if (!d.children.length) return [title(t("web.welcome"), t("web.add_child_first"), null, true), row(card(label("btn.add_child"), { kind: "ice" }, h("p", t("web.add_child_text")), actions(button(label("btn.add_child"), addChild, "blue"))))];
+    if (!d.children.length) return [title(t("web.welcome"), t("web.add_child_first")), row(card(label("btn.add_child"), { kind: "sun", picture: "books" }, h("p", t("web.add_child_text")), actions(button(label("btn.add_child"), addChild, "main"))))];
     const mine = d.requests.filter((x) => x.child === child);
     const c = course();
     const next = c?.upcoming[0];
     const last = c?.past[0];
     const unpaid = d.invoices.filter((x) => !x.paid);
+    const find = button(label("btn.find_tutor"), findTutor);
     return [
-      heading(true),
-      unpaid.length > 0 && row(card(null, { kind: unpaid.some((x) => x.late) ? "warn banner" : "banner" }, h("div", h("h2", t("web.unpaid", { n: unpaid.length })), h("p", `${unpaid[0].total}, ${t("web.due", { date: unpaid[0].due })}`)), button(t("web.how_to_pay"), () => nav.go("pay"), "black"))),
-      c?.tutor.paused && c.live && row(card(null, { kind: "warn" }, h("p", t("web.paused")))),
+      (c || mine.length > 0) && ask("search", t("web.which_subject"), find),
+      heading(),
+      unpaid.length > 0 && row(card(null, { kind: unpaid.some((x) => x.late) ? "rose banner" : "sky banner" }, h("div", h("h2", t("web.unpaid", { n: unpaid.length })), h("p", `${unpaid[0].total}, ${t("web.due", { date: unpaid[0].due })}`)), button(t("web.how_to_pay"), () => nav.go("pay"), "main"))),
+      c?.tutor.paused && c.live && row(card(null, { kind: "rose" }, h("p", t("web.paused")))),
       mine.length > 0 && row(mine.map((r) => (r.tutor ? tutorFound(r) : waiting(r)))),
-      !c && !mine.length && row(card(label("btn.find_tutor"), { kind: "ice" }, h("p", t("web.no_lessons_text")), actions(button(label("btn.find_tutor"), findTutor, "blue")))),
-      c && row(
-        c.live && card(t("web.next_lesson"), { kind: "ice" }, next ? [figure(next.digits, `${next.day}, ${next.time}`), h("p", t("web.at_home", { minutes: next.minutes }))] : h("p", t("web.no_next")), actions(button(label("btn.message_tutor"), () => write(c), "blue"))),
-        scoreCard(c), goalCard(c)),
-      c && row(
-        c.scores.length > 1 && card(t("web.scores_in", { subject: c.subject }), { kind: "wide", width: 560 }, chart(c.scores, c.target), c.target && h("p.soft", t("web.goal_line", { n: c.target }))),
-        last && card(`${last.day}, ${last.time}`, { width: 340, side: state(last) }, lessonDetails(last))),
-      c && row(tutorCard(c), card(t("web.more"), { width: 420 }, h("p", t("web.more_text")), actions(button(label("btn.find_tutor"), findTutor), button(label("btn.add_child"), addChild)))),
-      !c && mine.length > 0 && row(card(t("web.more"), {}, actions(button(label("btn.find_tutor"), findTutor), button(label("btn.add_child"), addChild)))),
+      !c && !mine.length && row(card(label("btn.find_tutor"), { kind: "sun", picture: "books" }, h("p", t("web.no_lessons_text")), actions(button(label("btn.find_tutor"), findTutor, "main")))),
+      c?.live && row(card(t("web.next_lesson"), { kind: "sun", picture: "books" }, next ? [figure(next.digits, `${next.day}, ${next.time}`), h("p", t("web.at_home", { minutes: next.minutes }))] : h("p", t("web.no_next")), actions(button(label("btn.message_tutor"), () => write(c))))),
+      shortcuts([...nav.places(), ["plus", label("btn.add_child"), addChild]]),
+      c && section(t("web.tab.results"), link(t("web.see_all"), () => nav.go("results"))),
+      c && overview(c),
+      c && row(last && card(`${last.day}, ${last.time}`, { width: 420, side: state(last) }, lessonDetails(last)), tutorCard(c)),
     ];
   }
   function tutorCard(c) {
     return card(t("web.your_tutor"), { width: 420 },
-      h(".beside", photo({ tutor: c.tutor.id }, c.tutor.name), h(".stack", h("strong.big", c.tutor.name), c.tutor.checked && h("span", chip(t("web.checked"), "blue")), c.rating && soft(t("web.you_gave", { n: c.rating.stars })))),
+      h(".beside", photo({ tutor: c.tutor.id }, c.tutor.name), h(".stack", h("strong.big", c.tutor.name), c.tutor.checked && h("span", chip(t("web.checked"), "good")), c.rating && soft(t("web.you_gave", { n: c.rating.stars })))),
       actions(c.past.some((x) => x.report) && button(t("web.rate", { name: c.tutor.name }), () => rate(c)), c.live && button(label("btn.another_tutor"), () => replace(c))));
   }
 
-  const nothing = (text) => [d.children.length ? heading() : title(t("web.welcome")), row(card(null, {}, h("p", text), actions(button(label("btn.find_tutor"), findTutor, "blue"))))];
+  const nothing = (text) => [d.children.length ? heading() : title(t("web.welcome")), row(card(null, {}, h("p", text), actions(button(label("btn.find_tutor"), findTutor, "main"))))];
 
   function lessons() {
     const c = course();
@@ -194,17 +204,17 @@ export async function parent(nav) {
     if (!c) return nothing(t("web.no_lessons_text"));
     return [heading(), row(scoreCard(c), goalCard(c)),
       c.scores.length > 1 && row(card(t("web.scores_in", { subject: c.subject }), { width: 560 }, chart(c.scores, c.target), c.target && soft(t("web.goal_line", { n: c.target })))),
-      c.scores.length > 0 && row(card(t("web.all_scores"), {}, lines(c.scores.slice().reverse().map((x) => line(x.date, x.starting ? t("web.starting_score") : null, h("strong", x.score), chip(x.percent + "%", "blue"))))))];
+      c.scores.length > 0 && row(card(t("web.all_scores"), {}, lines(c.scores.slice().reverse().map((x) => line(x.date, x.starting ? t("web.starting_score") : null, h("strong", x.score), chip(x.percent + "%", "good"))))))];
   }
 
   function pay() {
     const open = d.invoices.filter((x) => !x.paid);
     const paid = d.invoices.filter((x) => x.paid);
     return [title(t("web.payments"), d.credit && t("web.credit", { amount: d.credit })),
-      open.length > 0 && row(open.map((x) => card(`${x.child}, ${x.subject}`, { kind: x.late ? "warn" : "ice", side: chip(x.late ? t("web.late") : t("web.due", { date: x.due }), x.late ? "warn" : "") },
+      open.length > 0 && row(open.map((x) => card(`${x.child}, ${x.subject}`, { kind: x.late ? "rose" : "sun", picture: "coins", side: chip(x.late ? t("web.late") : t("web.due", { date: x.due }), x.late ? "warn" : "") },
         figure(x.total, `${t("web.invoice", { n: x.id })}, ${x.period}`), h("div", x.lines.map((y) => h("p", y))), h("p.pre.wrap", h("strong", t("web.how_to_pay")), "\n", d.how)))),
-      !open.length && row(card(null, {}, h("p", t("web.nothing_to_pay")))),
-      paid.length > 0 && row(card(t("web.paid"), {}, lines(paid.map((x) => line(`${x.child}, ${x.subject}`, `${t("web.invoice", { n: x.id })}, ${x.period}`, h("strong", x.total), chip(t("web.paid"), "blue"))))))];
+      !open.length && row(card(t("web.nothing_to_pay"), { kind: "leaf", picture: "coins" })),
+      paid.length > 0 && row(card(t("web.paid"), {}, lines(paid.map((x) => line(`${x.child}, ${x.subject}`, `${t("web.invoice", { n: x.id })}, ${x.period}`, h("strong", x.total), chip(t("web.paid"), "good"))))))];
   }
 
   const toConfirm = d.courses.flatMap((x) => x.past).filter((x) => x.status === "reported").length;
