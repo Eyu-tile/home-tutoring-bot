@@ -7,7 +7,7 @@ assigns one, and parents get an update after every lesson. It speaks Amharic, Af
 
 | Who | Can do |
 | --- | --- |
-| Parent | Browse first, register, add children, request a tutor, choose or refuse the tutor, see invoices, confirm lessons, report problems |
+| Parent | Browse first, register, add children, request a tutor, choose or refuse the tutor, see invoices, confirm lessons, report problems, see results, set a goal and exam date, rate the tutor, ask for another tutor |
 | Tutor | Apply with documents, answer job offers, see students, send the lesson form |
 | Coordinator | Review requests, see suitable tutors, send offers, replace tutors, handle problems |
 | Admin | All of that, plus approve tutors, set prices and rules, mark invoices paid, create partner links and QR codes |

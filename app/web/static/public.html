@@ -5,35 +5,33 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>$brand: $title</title>
 <meta name="description" content="$intro">
-<link rel="stylesheet" href="/static/style.css">
+<link rel="stylesheet" href="/static/app.css">
+<link rel="stylesheet" href="/static/public.css">
 </head>
-<body class="public">
-<div class="outer"><div class="frame"><div class="inner">
-<header class="top">
-<span class="brand">$brand</span>
-<div class="notch"><svg aria-hidden="true" viewBox="0 0 84 66"><path d="M0 0C28 0 34 10 44 33S58 66 84 66V0Z" fill="#fff"/></svg>
-<nav><a href="$bot">$find</a><a href="#prices">$prices</a><a href="#how">$how</a><a href="$bot">$join</a></nav>
-<svg aria-hidden="true" viewBox="0 0 84 66"><path d="M0 0C28 0 34 10 44 33S58 66 84 66V0Z" fill="#fff"/></svg></div>
-<div class="corner"><a class="btn" href="$bot">$open</a></div>
-</header>
-<main style="padding:0;gap:0">
-<section class="stage">
-<div class="floor" aria-hidden="true"><i></i><i></i></div>
-<div class="three"><strong>3</strong><span class="big">$languages</span><div class="langs">$language_links</div></div>
-<h1><span>$learn</span> <span>$at_home</span></h1>
-<div class="cap">$cap</div>
-<div class="sample"><strong>$sample</strong><div><strong>$sample_topic</strong><span>$sample_score</span><span>$understanding</span><span>$last_homework: $homework</span></div><span class="small soft">$sample_note</span></div>
+<body>
+<div class="page">
+<header class="top"><span class="brand">$brand</span><nav class="langs">$language_links</nav></header>
+<main>
+<div class="first">
+<section class="stage sun">
+<h1><span>$learn</span> $at_home</h1>
+<p class="intro">$intro</p>
+<img class="art" src="/static/art/books.webp" width="560" height="560" alt="">
 $lowest
-<div class="intro"><p>$intro</p><div class="actions"><a class="btn blue large" href="$bot">$find</a><a class="btn large" href="$bot">$join</a></div></div>
 </section>
-<section class="band" id="how"><h2>$steps</h2><ol>$step_list</ol></section>
-<section class="band plain split"><h2>$trust</h2><ul class="facts">$facts</ul></section>
-<section class="band" id="prices"><h2>$prices</h2>$price_picker$siblings</section>
-<section class="band offers">$check<div class="offer"><h2>$replace</h2><p>$replace_text</p></div></section>
-<section class="band plain split"><h2>$questions</h2><div class="questions">$question_list</div></section>
-<section class="band last"><div><h2>$last</h2><p>$last_text</p><a class="btn blue large" href="$bot">$find</a></div>
-<div><h3>$join</h3><p>$join_text</p><a class="btn" href="$bot">$join</a></div></section>
+<div class="after"><div class="shortcuts">
+<a href="#how"><i class="leaf">$icon_list</i>$how</a><a href="#prices"><i class="sky">$icon_wallet</i>$prices</a><a href="#questions"><i class="rose">$icon_question</i>$questions</a></div>
+<div class="go"><a class="btn main" href="$bot">$find</a><a class="btn" href="$bot">$join</a></div></div>
+</div>
+<section id="how"><h2>$steps</h2><ol class="steps">$step_list</ol></section>
+<section class="trust"><h2>$trust</h2><img class="art" src="/static/art/house.webp" loading="lazy" alt=""><ul class="facts">$facts</ul>
+<div class="sample"><h3>$sample</h3><span>$sample_note</span><ul><li>$sample_topic</li><li>$sample_score</li><li>$understanding</li><li>$last_homework: $homework</li></ul></div></section>
+<section id="prices"><h2>$prices</h2>$price_picker$siblings</section>
+<div class="row">$check<section class="offer sky"><h2>$replace</h2><p>$replace_text</p></section></div>
+<section class="split" id="questions"><h2>$questions</h2><div class="questions">$question_list</div></section>
+<div><section class="last leaf"><h2>$last</h2><p>$last_text</p><a class="btn" href="$bot">$find</a><img class="art" src="/static/art/books.webp" loading="lazy" alt=""></section>
+<section class="join"><div><h3>$join</h3><p>$join_text</p></div><a class="btn" href="$bot">$join</a></section></div>
 </main>
-</div></div></div>
+</div>
 </body>
 </html>
