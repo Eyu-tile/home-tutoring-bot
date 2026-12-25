@@ -27,7 +27,12 @@ $lowest
 <div class="intro"><p>$intro</p><div class="actions"><a class="btn blue large" href="$bot">$find</a><a class="btn large" href="$bot">$join</a></div></div>
 </section>
 <section class="band" id="how"><h2>$steps</h2><ol>$step_list</ol></section>
-<section class="band plain" id="prices"><h2>$prices</h2>$price_picker</section>
+<section class="band plain split"><h2>$trust</h2><ul class="facts">$facts</ul></section>
+<section class="band" id="prices"><h2>$prices</h2>$price_picker$siblings</section>
+<section class="band offers">$check<div class="offer"><h2>$replace</h2><p>$replace_text</p></div></section>
+<section class="band plain split"><h2>$questions</h2><div class="questions">$question_list</div></section>
+<section class="band last"><div><h2>$last</h2><p>$last_text</p><a class="btn blue large" href="$bot">$find</a></div>
+<div><h3>$join</h3><p>$join_text</p><a class="btn" href="$bot">$join</a></div></section>
 </main>
 </div></div></div>
 </body>

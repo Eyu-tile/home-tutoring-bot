@@ -70,7 +70,7 @@ async def on_start(message: Message, c: Ctx) -> None:
     start = (message.text or "").partition(" ")[2].strip()
     if start.startswith("staff-"):
         await people.use_invite(c.s, c.user, start)
-    await home.show(c)
+    await home.show(c, "check" if start == "check" else "")
 
 
 @router.message(Command("menu"))

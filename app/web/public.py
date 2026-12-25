@@ -10,7 +10,8 @@ from sqlalchemy import select
 
 from app import i18n
 from app.models import Grade, Subject
-from app.services import billing
+from app.services import billing, growth
+from app.services.core import int_setting
 
 TEMPLATE = Template((Path(__file__).parent / "static" / "public.html").read_text("utf-8"))
 CAP = (Path(__file__).parent / "static" / "cap.svg").read_text("utf-8")
@@ -28,18 +29,27 @@ async def page(request: web.Request) -> web.Response:
 
     async with request.app[SM]() as s:
         picker, amounts = await price_picker(s, reader)
+        discount = await int_setting(s, "sibling_discount_percent")
+        has_check = bool(await growth.available_checks(s))
     me = await request.app[BOT].me()
     steps = "".join(f"<li><strong>{t(f'web.public.step{n}')}</strong><span>{t(f'web.public.step{n}_text')}</span></li>" for n in range(1, 5))
     languages = "".join(f'<a href="/?lang={code}" lang="{code}"{" aria-current=page" if code == lang else ""}>{name}</a>'
                         for code, name in i18n.LANGUAGE_NAMES.items())
     lowest = f"""<div class="from"><span>{t("web.public.from")}</span><strong>{i18n.render(reader, i18n.money(min(amounts)))}</strong>
 <span class="soft">{t("web.public.fixed")}</span></div>""" if amounts else ""
+    facts = "".join(f"<li><strong>{t(f'web.public.trust{n}')}</strong><span>{t(f'web.public.trust{n}_text')}</span></li>" for n in range(1, 5))
+    questions = "".join(f"<details><summary>{t(f'web.public.q{n}')}</summary><p>{t(f'web.public.a{n}')}</p></details>" for n in range(1, 7))
+    siblings = f"""<div class="siblings"><strong>{discount}%</strong><p><b>{t("web.public.siblings")}</b>
+<span class="soft">{t("web.public.siblings_text", percent=discount)}</span></p></div>""" if amounts and discount else ""
+    # Offered only while the bot has enough approved questions.
+    check = f"""<div class="offer strong"><h2>{t("web.public.check")}</h2><p>{t("web.public.check_text")}</p>
+<a class="btn blue large" href="https://t.me/{me.username}?start=check">{t("web.public.check_start")}</a></div>""" if has_check else ""
     texts = {k: t(f"web.public.{k}") for k in (
         "title", "learn", "at_home", "intro", "steps", "prices", "how", "languages", "sample", "sample_topic", "sample_score",
-        "sample_note", "find", "join", "open")}
+        "sample_note", "find", "join", "open", "trust", "replace", "replace_text", "questions", "last", "last_text", "join_text")}
     body = TEMPLATE.substitute(
         texts, lang=lang, brand=escape(me.first_name), bot=f"https://t.me/{me.username}", cap=CAP, step_list=steps, language_links=languages,
-        lowest=lowest, price_picker=picker or f"<p>{t('web.public.no_prices')}</p>",
+        lowest=lowest, facts=facts, question_list=questions, siblings=siblings, check=check, price_picker=picker or f"<p>{t('web.public.no_prices')}</p>",
         understanding=f"{t('web.understanding')}: {t('web.of_five', n=4)}", homework=t("homework.done"), last_homework=t("web.last_homework"))
     return web.Response(text=body, content_type="text/html", headers={"Cache-Control": "public, max-age=300"})
 

@@ -116,6 +116,7 @@ async def test_public_page_shows_only_real_prices(site, s, w):
     first, second = page.split("<ul id=")[1:]
     assert "350 birr" in first and "300 birr" not in first and "300 birr" in second
     assert "<table" not in page
+    assert "10%" in page and "start=check" not in page  # no approved questions yet
 
 
 async def test_parent_sees_only_their_own_family(site, s, w, time):

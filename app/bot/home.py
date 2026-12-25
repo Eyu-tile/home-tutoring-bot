@@ -5,7 +5,7 @@ from datetime import timedelta
 from sqlalchemy import func, select
 
 from app import clock, i18n
-from app.bot.ctx import Ctx, action, step
+from app.bot.ctx import ACTIONS, Ctx, action, step
 from app.config import config
 from app.models import (
     OPEN_REQUEST,
@@ -22,13 +22,16 @@ from app.services import growth, people
 from app.services.core import AppError, audit, notify_staff
 
 
-async def show(c: Ctx) -> None:
+async def show(c: Ctx, then: str = "") -> None:
+    """`then` is "check" for someone who came for the level check from the public page."""
     user = c.user
     dashboard = [c.btn("btn.dashboard", config().app_url)] if config().app_url else []
     if user.language is None:
         await c.say("🌍 ቋንቋ ይምረጡ · Afaan filadhu · Choose a language",
-                    [[(name, f"lang:{code}")] for code, name in i18n.LANGUAGE_NAMES.items()])
+                    [[(name, f"lang:{code}:{then}" if then else f"lang:{code}")] for code, name in i18n.LANGUAGE_NAMES.items()])
         return
+    if then == "check" and await growth.available_checks(c.s):
+        return await ACTIONS["lc:start"][0](c)
     b = c.btn
     settings = [b("btn.settings", "set:home")]
     if user.role == Role.PARENT:
@@ -85,10 +88,10 @@ async def home(c: Ctx) -> None:
 
 
 @action("lang")
-async def language(c: Ctx, code: str) -> None:
+async def language(c: Ctx, code: str, then: str = "") -> None:
     people.set_language(c.user, code)
     await c.drop_buttons()
-    await show(c)
+    await show(c, then)
 
 
 @action("set:lang")

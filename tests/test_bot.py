@@ -359,6 +359,12 @@ async def test_level_check(app):
         await child.press("2")
     assert "Result: 8 of 8" in child.new() and "Find a tutor" in str(child.buttons()[:2])
 
+    # The public page links straight to the check, also for someone who must pick a language first.
+    visitor = Phone(app, 71)
+    await visitor.say("/start check")
+    await visitor.press("English")
+    assert "Grade 5: Mathematics" in str(visitor.buttons())
+
 
 async def test_dashboard_button_needs_an_address(app, monkeypatch):
     parent = Phone(app, 60)
