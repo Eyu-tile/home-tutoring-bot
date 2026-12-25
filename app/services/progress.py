@@ -30,12 +30,20 @@ from app.services.requests import describe
 READY = 4  # understanding, out of 5, from which a topic counts as ready
 
 
-async def _own_assignment(s: AsyncSession, parent: User, assignment_id: int) -> Assignment:
+async def own_assignment(s: AsyncSession, parent: User, assignment_id: int) -> Assignment:
     require(parent, Role.PARENT)
     a = await s.get(Assignment, assignment_id)
     if not a or a.parent_id != parent.id:
         raise AppError("error.not_found")
     return a
+
+
+async def courses(s: AsyncSession, parent: User) -> list[Assignment]:
+    """The latest assignment of each child in each subject."""
+    latest = {}
+    for a in await s.scalars(select(Assignment).where(Assignment.parent_id == parent.id).order_by(Assignment.id)):
+        latest[a.child_id, a.subject_id] = a
+    return list(latest.values())
 
 
 async def set_goal(s: AsyncSession, parent: User, child_id: int, subject_id: int, target: int | None, exam: date | None) -> None:
@@ -54,7 +62,7 @@ async def set_goal(s: AsyncSession, parent: User, child_id: int, subject_id: int
 
 async def rate_tutor(s: AsyncSession, parent: User, assignment_id: int, stars: int, text: str | None) -> None:
     """One rating for each assignment. Rating again replaces it. Possible after the first lesson."""
-    a = await _own_assignment(s, parent, assignment_id)
+    a = await own_assignment(s, parent, assignment_id)
     if stars not in range(1, 6):
         raise AppError("error.choose_one")
     if not await s.scalar(select(LessonReport.lesson_id).join(Lesson).where(Lesson.assignment_id == a.id).limit(1)):
@@ -73,7 +81,7 @@ async def ratings(s: AsyncSession) -> dict[int, tuple[float, int]]:
 
 async def ask_replacement(s: AsyncSession, parent: User, assignment_id: int, text: str) -> None:
     """Tell the coordinators the parent wants another tutor. They decide and make the change."""
-    a = await _own_assignment(s, parent, assignment_id)
+    a = await own_assignment(s, parent, assignment_id)
     if a.status not in LIVE:
         raise AppError("error.already_done")
     record = f"assignment:{a.id}"

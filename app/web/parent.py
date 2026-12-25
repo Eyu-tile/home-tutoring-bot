@@ -128,11 +128,8 @@ async def invoice_view(c: Web, x: Invoice) -> dict:
 @get("parent", P)
 async def dashboard(c: Web) -> dict:
     children = (await c.s.scalars(select(Child).where(Child.parent_id == c.user.id).order_by(Child.id))).all()
-    latest: dict[tuple[int, int], Assignment] = {}
-    for a in await c.s.scalars(select(Assignment).where(Assignment.parent_id == c.user.id).order_by(Assignment.id)):
-        latest[a.child_id, a.subject_id] = a
     # A finished subject stays while it has something to show.
-    courses = [x for x in [await course_view(c, a) for a in latest.values()] if x["live"] or x["past"]]
+    courses = [x for x in [await course_view(c, a) for a in await progress.courses(c.s, c.user)] if x["live"] or x["past"]]
     open_requests = await c.s.scalars(select(Request).where(
         Request.parent_id == c.user.id, Request.status.not_in([RequestStatus.ACTIVE, RequestStatus.COMPLETED, RequestStatus.CANCELLED]))
         .order_by(Request.id))
@@ -199,7 +196,7 @@ async def goal(c: Web) -> None:
     if exam:
         try:
             year, month, day = (int(x) for x in exam)
-            exam = formats.from_ethiopian(year, month, day) if c.user.calendar == "ethiopian" else date(year, month, day)
+            exam = formats.from_calendar(c.user.calendar, year, month, day)
         except (ValueError, TypeError, OverflowError) as e:
             raise AppError("web.error.date") from e
     await progress.set_goal(c.s, c.user, c.number("child"), c.number("subject"), c.number("target", required=False), exam or None)

@@ -1,16 +1,20 @@
 """Everything a parent does."""
 
+import re
 from datetime import date, timedelta
 
 from sqlalchemy import select
 
-from app import clock, i18n
+from app import clock, formats, i18n
 from app.bot.ctx import Ctx, action, grid, step
 from app.bot.info import profile_text
 from app.formats import parse_money
 from app.models import (
+    LIVE,
     Area,
+    Assignment,
     Child,
+    Goal,
     Grade,
     Invoice,
     InvoiceStatus,
@@ -22,8 +26,9 @@ from app.models import (
     Role,
     Subject,
     Tutor,
+    User,
 )
-from app.services import billing, lessons, people, requests
+from app.services import billing, lessons, people, progress, requests
 from app.services.core import AppError, int_setting
 
 P = Role.PARENT
@@ -288,9 +293,7 @@ async def my_lessons(c: Ctx) -> None:
                         status=i18n.word(f"lesson_status.{x.status}")), rows)
 
 
-async def _assignment(c: Ctx, lesson: Lesson):
-    from app.models import Assignment
-
+async def _assignment(c: Ctx, lesson: Lesson) -> Assignment:
     return await c.s.get(Assignment, lesson.assignment_id)
 
 
@@ -320,6 +323,116 @@ async def problem_text(c: Ctx, text: str) -> None:
     await lessons.report_problem(c.s, c.user, d["lesson"], d["safety"], text)
     await c.finish()
     await c.say(c.t("problem.received"), [[c.btn("btn.menu", "home")]])
+
+
+# Results, goal, rating, and asking for another tutor
+
+@action("pa:results", P)
+async def results(c: Ctx) -> None:
+    shown = 0
+    for a in await progress.courses(c.s, c.user):
+        history = await progress.reports(c.s, a.child_id, a.subject_id)
+        live = a.status in LIVE
+        if not (live or history):
+            continue
+        shown += 1
+        info = await requests.describe(c.s, a)
+        name = (await c.s.get(User, a.tutor_id)).name.split()[0]
+        scores = [(x, r) for x, r in history if r.score is not None]
+        lines = [c.t("results.title", child=info["child"], subject=info["subject"]), c.t("results.tutor", name=name), ""]
+        lines += [c.t("results.score", date=i18n.short(formats.local(x.starts_at).date()), score=f"{r.score}/{r.max_score}",
+                      percent=round(100 * r.score / r.max_score)) for x, r in scores[-6:]] or [c.t("web.no_scores")]
+        goal = await c.s.get(Goal, (a.child_id, a.subject_id))
+        ready, topics = await progress.topics_ready(c.s, a, history)
+        extra = []
+        if goal and goal.target:
+            extra.append(c.t("results.goal", percent=goal.target))
+        if goal and goal.exam_date and goal.exam_date >= clock.today():
+            extra.append(c.t("results.exam", date=i18n.date(goal.exam_date), days=(goal.exam_date - clock.today()).days))
+        if topics:
+            extra.append(c.t("results.topics", ready=ready, topics=topics))
+        rows = [[c.btn("btn.set_goal", f"pa:goal:{a.id}")]]
+        if history:
+            rows.append([c.btn("btn.rate_tutor", f"pa:rate:{a.id}", name=name)])
+        if live:
+            rows.append([c.btn("btn.message_tutor", f"msg:{a.id}")])
+            rows.append([c.btn("btn.another_tutor", f"pa:swap:{a.id}")])
+        await c.say("\n".join([*lines, *([""] if extra else []), *extra]), rows)
+    if shown:
+        await c.say(c.t("requests.end"), [[c.btn("btn.menu", "home")]])
+    else:
+        await c.say(c.t("results.none"), [[c.btn("btn.find_tutor", "pa:new")], [c.btn("btn.menu", "home")]])
+
+
+@action("pa:goal", P)
+async def goal(c: Ctx, assignment_id: int) -> None:
+    a = await progress.own_assignment(c.s, c.user, assignment_id)
+    await c.put(child=a.child_id, subject=a.subject_id)
+    await c.ask("goal.target", c.t("ask.goal"), grid([(f"{x}%", x) for x in (60, 70, 80, 90, 100)], 3), skip=True)
+
+
+@step("goal.target", "choice", "text")
+async def goal_target(c: Ctx, value: str | None) -> None:
+    number = (value or "").strip().rstrip("%").strip()
+    if value is not None and not (number.isdecimal() and 1 <= int(number) <= 100):
+        raise AppError("error.goal")
+    await c.put(target=int(number) if number else None)
+    today = clock.today()
+    example = formats.to_ethiopian(today) if c.user.calendar == "ethiopian" else (today.year, today.month, today.day)
+    await c.ask("goal.exam", c.t("ask.exam_date", example="/".join(str(x) for x in reversed(example))), skip=True)
+
+
+@step("goal.exam", "choice", "text")
+async def goal_exam(c: Ctx, value: str | None) -> None:
+    exam = None
+    if value is not None:
+        parts = re.fullmatch(r"\s*(\d{1,2})[./\- ](\d{1,2})[./\- ](\d{4})\s*", value)
+        try:
+            exam = formats.from_calendar(c.user.calendar, int(parts[3]), int(parts[2]), int(parts[1]))
+        except (TypeError, ValueError, OverflowError) as e:
+            raise AppError("web.error.date") from e
+    d = await c.data()
+    # Skipping a question keeps what was there.
+    old = await c.s.get(Goal, (d["child"], d["subject"]))
+    kept = old.exam_date if old and old.exam_date and old.exam_date >= clock.today() else None
+    await progress.set_goal(c.s, c.user, d["child"], d["subject"], d["target"] or (old.target if old else None), exam or kept)
+    await c.finish()
+    await c.say(c.t("web.saved"), [[c.btn("btn.results", "pa:results")], [c.btn("btn.menu", "home")]])
+
+
+@action("pa:rate", P)
+async def rate(c: Ctx, assignment_id: int) -> None:
+    a = await progress.own_assignment(c.s, c.user, assignment_id)
+    await c.put(assignment=a.id)
+    await c.ask("rate.stars", c.t("ask.stars"), [[("⭐" * n, n)] for n in range(5, 0, -1)])
+
+
+@step("rate.stars", "choice")
+async def rate_stars(c: Ctx, value: str) -> None:
+    await c.put(stars=int(value))
+    await c.ask("rate.text", c.t("ask.rate_text"), skip=True)
+
+
+@step("rate.text", "choice", "text")
+async def rate_text(c: Ctx, value: str | None) -> None:
+    d = await c.data()
+    await progress.rate_tutor(c.s, c.user, d["assignment"], d["stars"], value)
+    await c.finish()
+    await c.say(c.t("rate.thanks"), [[c.btn("btn.menu", "home")]])
+
+
+@action("pa:swap", P)
+async def swap(c: Ctx, assignment_id: int) -> None:
+    a = await progress.own_assignment(c.s, c.user, assignment_id)
+    await c.put(assignment=a.id)
+    await c.ask("swap.text", c.t("ask.replace") + "\n\n" + c.t("web.replace_text"))
+
+
+@step("swap.text", "text")
+async def swap_text(c: Ctx, text: str) -> None:
+    await progress.ask_replacement(c.s, c.user, (await c.data())["assignment"], text)
+    await c.finish()
+    await c.say(c.t("replace.received"), [[c.btn("btn.menu", "home")]])
 
 
 # Invoices

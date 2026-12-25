@@ -38,6 +38,10 @@ def from_ethiopian(year: int, month: int, day: int) -> date:
     return found
 
 
+def from_calendar(calendar: str, year: int, month: int, day: int) -> date:
+    return from_ethiopian(year, month, day) if calendar == "ethiopian" else date(year, month, day)
+
+
 def format_short(lang: str, calendar: str, d: date) -> str:
     """Day and month only, for small places such as a chart."""
     if calendar == "ethiopian":

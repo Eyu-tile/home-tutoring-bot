@@ -36,8 +36,8 @@ async def show(c: Ctx, then: str = "") -> None:
     settings = [b("btn.settings", "set:home")]
     if user.role == Role.PARENT:
         rows = [dashboard, [b("btn.find_tutor", "pa:new")], [b("btn.children", "pa:kids"), b("btn.requests", "pa:reqs")],
-                [b("btn.lessons", "pa:lessons"), b("btn.invoices", "pa:inv")],
-                [b("btn.prices", "in:prices"), *await _check_button(c)], settings]
+                [b("btn.lessons", "pa:lessons"), b("btn.results", "pa:results")],
+                [b("btn.invoices", "pa:inv"), b("btn.prices", "in:prices")], await _check_button(c), settings]
         await c.say(c.t("home.parent", name=user.name), rows)
     elif user.role == Role.TUTOR:
         tutor = await c.s.get(Tutor, user.id)

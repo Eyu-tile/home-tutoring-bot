@@ -2,7 +2,7 @@
 
 import html
 import re
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from types import SimpleNamespace
 
 import pytest
@@ -19,12 +19,12 @@ from aiogram.methods import (
 from aiogram.types import Chat, Message, User
 from sqlalchemy import select
 
-from app import i18n, jobs
+from app import clock, formats, i18n, jobs
 from app.bot import home
 from app.bot.outbox import flush
 from app.bot.router import make_dispatcher
 from app.config import Config
-from app.models import Invoice, Lesson, Tutor
+from app.models import Goal, Invoice, Lesson, Rating, Tutor
 from app.models import User as Person
 from app.services import people
 
@@ -252,6 +252,37 @@ async def test_full_flow_from_link_to_confirmed_lesson(app, lang):
     await admin.press("Bole School")
     assert re.findall(r"(Opened|Registered|Requested a tutor|Paid): (\d)", admin.new()) == [
         ("Opened", "1"), ("Registered", "1"), ("Requested a tutor", "1"), ("Paid", "1")]
+    # Results, goal, rating and another tutor work in the chat as well.
+    await parent.tap("pa:results")
+    assert "12/20" in parent.new() and "Dawit" in parent.new() and "Bekele" not in parent.new()
+    await parent.tap("pa:goal:1")
+    await parent.say("120")
+    await parent.say("85%")
+    await parent.say("40/40/2020")
+    async with app.sm() as s:
+        assert not await s.scalar(select(Goal))
+    exam = clock.today() + timedelta(days=20)
+    if lang != "en":
+        exam = formats.to_ethiopian(exam)
+    else:
+        exam = (exam.year, exam.month, exam.day)
+    await parent.say("/".join(str(x) for x in reversed(exam)))
+    await parent.tap("pa:goal:1")
+    await parent.press("90%")
+    await parent.press(skip)  # keeps the exam date
+    await parent.tap("pa:results")
+    assert "90%" in parent.new() and "20" in parent.new()
+    await parent.tap("pa:rate:1")
+    await parent.press("⭐⭐⭐⭐⭐")
+    await parent.say("Kind")
+    await parent.tap("pa:swap:1")
+    await parent.say("Sara")
+    assert "asks for another tutor" in admin.all()
+    async with app.sm() as s:
+        saved = await s.scalar(select(Goal))
+        assert (saved.target, saved.exam_date) == (90, clock.today() + timedelta(days=20))
+        assert (await s.scalar(select(Rating))).stars == 5
+
     # The parent never got a message in the wrong language.
     if lang != "en":
         assert not re.search(r"\b(the|lesson|your|tutor)\b", parent.all(), re.I)
